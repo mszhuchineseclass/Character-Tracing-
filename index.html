@@ -453,5 +453,5 @@ H.addEventListener('click',e=>{ if(e.target===H) $('hx').click() });
 addEventListener('keydown',e=>{ if(e.key==='Escape'){ H.hidden=true; $('chest').hidden=true } });
 if(LOCKED){ if($('menu')) $('menu').remove(); }
 let seen=true; try{ seen=!!localStorage.getItem('tr-seen') }catch(e){ seen=false }
-if(!seen) H.hidden=false; else if(LOCKED) start(LOCKED);
+if(!seen || LOCKED) H.hidden=false;   // student links always open on the how-to card with 开始 Start
 </script>
