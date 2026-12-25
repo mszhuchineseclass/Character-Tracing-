@@ -455,3 +455,98 @@ if(LOCKED){ if($('menu')) $('menu').remove(); }
 let seen=true; try{ seen=!!localStorage.getItem('tr-seen') }catch(e){ seen=false }
 if(!seen || LOCKED) H.hidden=false;   // student links always open on the how-to card with 开始 Start
 </script>
+<script>
+/* ===== 备份码 Backup code — carry a collection to another computer ===== */
+(function(){
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-';
+const TAG='TR1';
+function enc(b){ let s='';
+  for(let i=0;i<b.length;i+=3){ const k=b.length-i, n=(b[i]<<16)|((b[i+1]||0)<<8)|((b[i+2]||0));
+    s+=A[(n>>18)&63]+A[(n>>12)&63]+(k>1?A[(n>>6)&63]:'')+(k>2?A[n&63]:''); }
+  return s; }
+function dec(s){ const o=[]; let buf=0,bits=0;
+  for(const c of s){ const v=A.indexOf(c); if(v<0) continue; buf=(buf<<6)|v; bits+=6;
+    if(bits>=8){ bits-=8; o.push((buf>>bits)&255) } }
+  return o; }
+const trim=b=>{ let n=b.length; while(n>0 && !b[n-1]) n--; return b.slice(0,n) };
+function packN(c){ const b=[]; for(let i=0;i<c.length;i+=2) b.push((Math.min(15,c[i]||0)<<4)|Math.min(15,c[i+1]||0)); return trim(b) }
+function unpackN(b,n){ const a=[]; for(let i=0;i<n;i++){ const v=b[i>>1]|0; a.push(i%2?(v&15):(v>>4)) } return a }
+function packBits(f){ const b=new Array(Math.ceil(f.length/8)).fill(0);
+  f.forEach((v,i)=>{ if(v) b[i>>3]|=128>>(i&7) }); return trim(b) }
+function unpackBits(b,n){ const a=[]; for(let i=0;i<n;i++) a.push(((b[i>>3]|0)>>(7-(i&7)))&1); return a }
+function pretty(c){ return c.replace(/(.{4})(?=.)/g,'$1 ') }
+function clean(c){ return (c||'').replace(/\s+/g,'') }
+
+const ALLC=(function(){ const s=new Set(), a=[];
+  Object.keys(CHARS).forEach(k=>CHARS[k].forEach(e=>{ if(!s.has(e[0])){ s.add(e[0]); a.push(e[0]) } })); return a })();
+function makeCode(){ const g=bGet(); return TAG+enc(packBits(ALLC.map(c=>g[c]?1:0))) }
+function applyCode(body){ const b=dec(body); if(!b.length) return null;
+  const v=unpackBits(b,ALLC.length), g=bGet(); let neu=0;
+  ALLC.forEach((c,i)=>{ if(v[i] && !g[c]){ g[c]=1; neu++ } });
+  bSet(g); if(typeof bCount==='function') bCount();
+  if(typeof openChest==='function' && neu) openChest();
+  return neu? neu+' character'+(neu===1?'':'s')+' added to the 百宝箱.'
+            : 'Nothing new — this 百宝箱 already has every character in that code.';
+}
+
+/* ---- the little dialog ---- */
+let M=null;
+function build(){
+  M=document.createElement('div');
+  M.style.cssText='position:fixed;inset:0;background:rgba(20,14,6,.6);display:none;align-items:center;'+
+    'justify-content:center;z-index:9999;padding:16px';
+  M.innerHTML='<div style="background:#FFFDF6;color:#2A2118;max-width:470px;width:100%;border-radius:18px;'+
+    'padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.4);font-family:system-ui,-apple-system,sans-serif">'+
+    '<h3 style="margin:0 0 6px;font-size:1.15rem">💾 备份码 Backup code</h3>'+
+    '<p style="margin:0 0 12px;font-size:.88rem;line-height:1.5;color:#6A5B45">Changing computers? <b>Copy</b> this code and keep it somewhere safe. '+
+    'On the other computer, open this same game, paste the code below and press <b>恢复 Restore</b>.</p>'+
+    '<textarea id="bkOut" readonly style="width:100%;height:76px;box-sizing:border-box;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;'+
+    'border:1px solid #DCCFB4;border-radius:10px;padding:9px;resize:none;background:#FFF8E7;color:#2A2118"></textarea>'+
+    '<div style="margin:8px 0 16px"><button id="bkCopy" style="'+BTN+'">📋 复制 Copy my code</button></div>'+
+    '<input id="bkIn" placeholder="在这里粘贴备份码 · Paste a code here" style="width:100%;box-sizing:border-box;'+
+    'font:13px ui-monospace,monospace;border:1px solid #DCCFB4;border-radius:10px;padding:10px;background:#fff;color:#2A2118">'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+
+    '<button id="bkDo" style="'+BTN+'background:#2E7D32;color:#fff;border-color:#2E7D32">✓ 恢复 Restore</button>'+
+    '<button id="bkX" style="'+BTN+'">关闭 Close</button></div>'+
+    '<p id="bkMsg" style="min-height:20px;margin:12px 0 0;font-size:.9rem;font-weight:600;color:#2E7D32"></p></div>';
+  document.body.appendChild(M);
+  M.addEventListener('click',e=>{ if(e.target===M) hide() });
+  M.querySelector('#bkX').onclick=hide;
+  M.querySelector('#bkCopy').onclick=()=>{
+    const t=M.querySelector('#bkOut'); t.select(); t.setSelectionRange(0,99999);
+    const txt=t.value, done=()=>msg('✓ 复制好了 Copied — paste it into a doc or an email to yourself.');
+    if(navigator.clipboard && location.protocol!=='file:') navigator.clipboard.writeText(txt).then(done).catch(()=>{ try{document.execCommand('copy');done()}catch(e){} });
+    else { try{ document.execCommand('copy'); done() }catch(e){} }
+  };
+  M.querySelector('#bkDo').onclick=()=>{
+    const v=clean(M.querySelector('#bkIn').value);
+    if(!v) return msg('先粘贴一个备份码 Paste a code first.','#C62828');
+    if(v.slice(0,3)!==TAG) return msg('这个码不是这个游戏的 That code is from a different game.','#C62828');
+    let r; try{ r=applyCode(v.slice(3)) }catch(e){ r=null }
+    if(r==null) return msg('这个码看不懂 That code could not be read — check it was copied whole.','#C62828');
+    msg('✓ '+r);
+    M.querySelector('#bkOut').value=pretty(makeCode());
+    M.querySelector('#bkIn').value='';
+  };
+}
+function msg(t,c){ const p=M.querySelector('#bkMsg'); p.textContent=t; p.style.color=c||'#2E7D32' }
+const BTN='font:600 .92rem system-ui,sans-serif;padding:9px 15px;border-radius:999px;border:1px solid #DCCFB4;'+
+  'background:#FFF8E7;color:#2A2118;cursor:pointer;';
+function show(){ if(!M) build(); M.querySelector('#bkOut').value=pretty(makeCode());
+  M.querySelector('#bkIn').value=''; M.querySelector('#bkMsg').textContent=''; M.style.display='flex' }
+function hide(){ M.style.display='none' }
+
+/* ---- put a 💾 button next to the Close button of the collection panel ---- */
+function addBtn(){
+  const close=document.getElementById('chestX'); if(!close || document.getElementById('bkOpen')) return;
+  const b=document.createElement('button');
+  b.id='bkOpen'; b.className=close.className; b.textContent='💾 备份码 Backup code';
+  b.style.marginRight='8px'; b.onclick=show;
+  close.parentNode.insertBefore(b,close);
+}
+['openChest'].forEach(n=>{ const o=window[n]; if(typeof o==='function')
+  window[n]=function(){ const r=o.apply(this,arguments); addBtn(); return r } });
+addEventListener('DOMContentLoaded',addBtn); addBtn();
+})();
+
+</script>
