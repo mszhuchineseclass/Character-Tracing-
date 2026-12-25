@@ -57,6 +57,18 @@ header{flex:none;background:var(--surface);border-bottom:3px double var(--gold)}
 .cl{display:block;font-family:var(--song);font-weight:900;font-size:1rem;margin:2px 2px 9px;color:var(--red)}
 .les{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;padding:9px 12px;
   background:var(--sunk);color:var(--ink);font-family:var(--song);font-weight:700;font-size:.95rem;margin-bottom:7px}
+.lrow{display:flex;gap:6px;align-items:stretch;margin-bottom:7px}
+.lrow:last-child{margin-bottom:0}
+.lrow .les{flex:1;margin-bottom:0}
+.lk{flex:0 0 auto;border:1px dashed var(--line);border-radius:9px;background:var(--surface);
+  padding:0 11px;font-size:1.05rem;line-height:1;color:var(--muted);cursor:pointer}
+.lk:hover{background:#F6E6C9;border-color:var(--red2);border-style:solid;color:var(--red)}
+.lk.done{background:#2E7D32;border-color:#2E7D32;color:#fff;border-style:solid}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;
+  background:#3A2A18;color:#FFF6E8;font-family:var(--song);font-weight:700;font-size:.95rem;
+  padding:11px 18px;border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.3);
+  transition:opacity .2s,transform .2s;pointer-events:none;z-index:99}
+#toast.on{opacity:1;transform:translate(-50%,0)}
 .les:last-child{margin-bottom:0}
 .les em{display:block;font-style:normal;font-family:var(--body);font-weight:600;font-size:.78rem;color:var(--muted);margin-top:2px}
 .les:hover{background:var(--red);border-color:var(--red2);color:#FFF6E8}
@@ -135,9 +147,12 @@ header{flex:none;background:var(--surface);border-bottom:3px double var(--gold)}
 <main style="flex:1;min-height:0;display:flex;flex-direction:column">
 <section id="menu"><div class="wrap menuwrap">
   <h1>选课文 · 描红练字</h1>
-  <p class="sub">Pick a dialogue and trace every character in it, stroke by stroke.</p>
+  <p class="sub">Pick a dialogue and trace every character in it, stroke by stroke.<br>
+  <b>老师 Teacher:</b> tap 🔗 beside a dialogue to copy a student link that opens straight into it.</p>
   <div class="grid" id="grid"></div>
 </div></section>
+
+<div id="toast"></div>
 
 <div id="play" class="wrap" hidden>
   <div class="dots" id="dots"></div>
@@ -215,7 +230,7 @@ header{flex:none;background:var(--surface);border-bottom:3px double var(--gold)}
     <li>The faint grey character shows you the shape. The word, pinyin and English are above it.</li>
     <li>Draw the strokes <b>in order</b>. A correct stroke is inked in and stays.</li>
     <li>Wrong stroke? Nothing is inked and the <b>next stroke flashes</b> to show you where to start.</li>
-    <li>Finish the character and the red seal stamps it — it goes into your <b>百宝箱 treasure box</b>.</li>
+    <li>Finish the character and it flies into your <b>百宝箱 treasure box</b> — tap the little chest to see every character you have collected.</li>
     <li>At the end of the dialogue, take the <b>🏆 挑战 Challenge</b>: the same characters with an empty 米字格 — write them from memory. <b>👁 看字</b> shows the character for four seconds if you get stuck.</li>
   </ol>
   <div style="text-align:center;margin-top:18px"><button class="btn primary" id="hx">开始 Start</button></div>
@@ -268,9 +283,32 @@ const byL={}; KEYS.forEach(k=>{(byL[les(k)] ||= []).push(k)});
 $('grid').innerHTML=Object.keys(byL).sort((a,b)=>a-b).map(L=>
   `<div class="card"><span class="cl">Lesson ${L}</span>`+byL[L].map(k=>{
     const lab=k.includes('&')?'对话 1 & 2':'对话 Dialogue '+k.split('.')[1];
-    return `<button class="les" data-k="${k}">${lab}<em>${CHARS[k].length} characters</em></button>`
+    return `<div class="lrow"><button class="les" data-k="${k}">${lab}<em>${CHARS[k].length} characters</em></button>`+
+           `<button class="lk" data-lk="${k}" title="复制学生链接 Copy student link">🔗</button></div>`
   }).join('')+`</div>`).join('');
-$('grid').addEventListener('click',e=>{ const b=e.target.closest('.les'); if(b) start(b.dataset.k) });
+$('grid').addEventListener('click',e=>{
+  const lk=e.target.closest('.lk');
+  if(lk){ copyLink(lk, lk.dataset.lk); return }
+  const b=e.target.closest('.les'); if(b) start(b.dataset.k);
+});
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),2200); }
+function copyLink(btn,k){
+  const url=location.origin+location.pathname+'#'+code1(k);
+  const done=()=>{ btn.classList.add('done'); btn.textContent='✓';
+    setTimeout(()=>{ btn.classList.remove('done'); btn.textContent='🔗' },1600);
+    toast('✓ 链接已复制 — '+label(k)+' student link copied'); };
+  if(navigator.clipboard && location.protocol!=='file:'){
+    navigator.clipboard.writeText(url).then(done).catch(()=>fallback(url,done));
+  } else fallback(url,done);
+}
+function fallback(url,done){
+  const ta=document.createElement('textarea'); ta.value=url;
+  ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand('copy') }catch(e){}
+  ta.remove();
+  if(ok) done(); else window.prompt('复制这个链接 Copy this link:', url);
+}
 
 /* ---- treasure box ---- */
 const bGet=()=>{ try{ return JSON.parse(localStorage.getItem('tr-box')||'{}') }catch(e){ return {} } };
